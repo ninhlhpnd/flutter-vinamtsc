@@ -10,29 +10,6 @@ import 'package:testproject/Model/dulieucambien.dart';
 import 'package:testproject/ultis/listcambien.dart' as globals;
 import 'package:testproject/widget/kieuhienthi/manhinhsododothi.dart';
 
-import '../../Model/sodocambien.dart';
-
-// class ManhinhDothi extends StatefulWidget {
-//   const ManhinhDothi({super.key,required this.stream, required this.linechartGlobalkey});
-//   final Stream<DulieuCB> stream;
-//   final GlobalKey<_LineChartState> linechartGlobalkey;
-//   @override
-//   State<ManhinhDothi> createState() => _ManhinhDothiState();
-// }
-//
-// class _ManhinhDothiState extends State<ManhinhDothi> {
-//   @override
-//   Widget build(BuildContext context) {
-//     return Container(
-//       child: LineChart(
-//         key: widget.linechartGlobalkey,
-//         stream: widget.stream,
-//         parent: widget,
-//       ),
-//     );
-//   }
-// }
-
 class ManhinhDothi extends StatelessWidget {
   const ManhinhDothi(
       {super.key,
@@ -105,7 +82,13 @@ class _LineChartState extends State<LineChart> {
   late StreamSubscription<DulieuCB> _dataSubscription;
   Map<String, List<double>> deviceCoordinates = {};
   double maxValueAbs = 1;
-
+  double _zoomCenterX = 0.5;
+  double _zoomCenterY = 0.5;
+  double? _panStartMinX, _panStartMaxX, _panStartMinY, _panStartMaxY;
+  Offset? _panStartPos;
+  double _lastVisibleMinX = 0, _lastVisibleMaxX = 0;
+  double _lastVisibleMinY = 0, _lastVisibleMaxY = 0;
+  bool _isManualZoomY = false;
   @override
   void initState() {
     super.initState();
@@ -120,6 +103,7 @@ class _LineChartState extends State<LineChart> {
       print(dulieu);
       if (dulieu != null) {
         if (dulieu.datLai) {
+          _resetZoomY();
           if (globals.historyViewMode.value) {
             maxValueAbs = 0;
             _maxYBase = 0;
@@ -367,19 +351,16 @@ class _LineChartState extends State<LineChart> {
   }
 
   void clearPlotBand() {
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_chartKey.currentState != null) {
         _chartKey.currentState!.setState(() {
           _plotBand.clear();
-
         });
       }
       setState(() {
         _bestfitSeriesList.clear();
       });
     });
-
   }
 
   double _maxXBase = 3; // Giá trị này tùy theo dữ liệu của bạn
@@ -398,48 +379,83 @@ class _LineChartState extends State<LineChart> {
     final tapX = event.localPosition.dx;
     final chartWidth = constraints.maxWidth;
 
-    // Kiểm tra click gần trục X (ở phía dưới biểu đồ)
+    // Nếu zoom trục X
     if (tapY >= chartHeight - 60 && tapY <= chartHeight) {
       setState(() {
         modeZoom = 'x';
+        final tapRatio = tapX / chartWidth;
+        _zoomCenterX = tapRatio.clamp(0.0, 1.0);
       });
     }
-    // Kiểm tra click gần trục Y (ở phía bên trái biểu đồ)
+    // Nếu zoom trục Y
     else if (tapX >= 0 && tapX <= 60) {
       setState(() {
         modeZoom = 'y';
+        final tapRatio = 1 - tapY / chartHeight; // đảo ngược trục
+        _isManualZoomY = true; // 👈 user đang zoom thủ công Y
+
+        _zoomCenterY = tapRatio.clamp(0.0, 1.0);
       });
     }
-    // Nếu không click gần trục nào, đặt modeZoom là rỗng
+    // Nếu click trong vùng biểu đồ → pan
     else {
       setState(() {
-        modeZoom = '';
+        modeZoom = 'pan';
+        // lưu lại min/max hiện tại để pan tính delta
+        _panStartMinX = _lastVisibleMinX;
+        _panStartMaxX = _lastVisibleMaxX;
+        _panStartMinY = _lastVisibleMinY;
+        _panStartMaxY = _lastVisibleMaxY;
+        _panStartPos = event.localPosition;
       });
     }
   }
 
-  void _handleChartDrag(Offset delta) {
+  // ===== Xử lý khi kéo chuột =====
+  void _handleChartDrag(DragUpdateDetails details, BoxConstraints constraints) {
     const zoomSpeed = 0.01;
 
     setState(() {
-      // Zoom trục X (ngang)
-      if (delta.dx > 0 && modeZoom == 'x') {
-        // Kéo sang phải → zoom in
-        _zoomFactorX = (_zoomFactorX - zoomSpeed).clamp(0.1, 1.0);
-      } else if (delta.dx < 0) {
-        // Kéo sang trái → zoom out
-        _zoomFactorX = (_zoomFactorX + zoomSpeed).clamp(0.1, 1.0);
+      // === Zoom trục X ===
+      if (modeZoom == 'x') {
+        if (details.delta.dx > 0) {
+          _zoomFactorX = (_zoomFactorX - zoomSpeed).clamp(0.05, 1.0);
+        } else if (details.delta.dx < 0) {
+          _zoomFactorX = (_zoomFactorX + zoomSpeed).clamp(0.05, 1.0);
+        }
       }
 
-      // Zoom trục Y (dọc)
-      if (delta.dy < 0 && modeZoom == 'y') {
-        // Kéo lên → zoom in
-        _zoomFactorY = (_zoomFactorY - zoomSpeed).clamp(0.1, 1.0);
-      } else if (delta.dy > 0) {
-        // Kéo xuống → zoom out
-        _zoomFactorY = (_zoomFactorY + zoomSpeed).clamp(0.1, 1.0);
+      // === Zoom trục Y ===
+      if (modeZoom == 'y') {
+        if (details.delta.dy < 0) {
+          _zoomFactorY = (_zoomFactorY - zoomSpeed).clamp(0.05, 1.0);
+        } else if (details.delta.dy > 0) {
+          _zoomFactorY = (_zoomFactorY + zoomSpeed).clamp(0.05, 1.0);
+        }
+      }
+
+      // === Pan ===
+      if (modeZoom == 'pan' && _panStartPos != null) {
+        // Tính offset từ lúc bắt đầu chạm đến vị trí hiện tại
+        final dx = (details.localPosition.dx - _panStartPos!.dx) / constraints.maxWidth;
+        final dy = (details.localPosition.dy - _panStartPos!.dy) / constraints.maxHeight;
+
+        final fullRangeX = _maxXBase;
+        final fullRangeY = _maxYBase.abs() * 1.5;
+
+        final visibleRangeX = fullRangeX * _zoomFactorX;
+        final visibleRangeY = fullRangeY * _zoomFactorY;
+
+        _lastVisibleMinX = (_panStartMinX! - dx * visibleRangeX)
+            .clamp(0, fullRangeX - visibleRangeX);
+        _lastVisibleMaxX = _lastVisibleMinX + visibleRangeX;
+
+        _lastVisibleMinY = (_panStartMinY! + dy * visibleRangeY)
+            .clamp(-fullRangeY, fullRangeY - visibleRangeY);
+        _lastVisibleMaxY = _lastVisibleMinY + visibleRangeY;
       }
     });
+
   }
 
   Widget _buildChart() {
@@ -458,22 +474,61 @@ class _LineChartState extends State<LineChart> {
             ? maxLength.toDouble() - 1
             : _maxXBase;
 
-        // Luôn giữ tâm tại 0
         double fullRangeX = _maxXBase;
-        // Giới hạn zoom min: 2 điểm, max: toàn bộ
-        double minZoomX = 2 / fullRangeX; // Zoom in tối đa (hiển thị 2 điểm)
-        double maxZoomX = 1.0; // Zoom out tối đa (hiển thị toàn bộ)
+        double minZoomX = 2 / fullRangeX;
+        double maxZoomX = 1.0;
         _zoomFactorX = _zoomFactorX.clamp(minZoomX, maxZoomX);
-
-        double visibleRangeX = fullRangeX * _zoomFactorX;
-        double visibleMinX = 0;
-        double visibleMaxX = visibleRangeX;
 
         _maxYBase = maxValueAbs > _maxYBase ? maxValueAbs : _maxYBase;
         double fullRangeY = _maxYBase.abs() * 1.5;
-        double visibleRangeY = fullRangeY * _zoomFactorY;
-        double visibleMinY = -visibleRangeY;
-        double visibleMaxY = visibleRangeY;
+
+        // Nếu đang pan thì dùng _lastVisibleMin/Max
+        double visibleMinX, visibleMaxX, visibleMinY, visibleMaxY;
+
+        if (modeZoom == 'pan') {
+          visibleMinX = _lastVisibleMinX;
+          visibleMaxX = _lastVisibleMaxX;
+          visibleMinY = _lastVisibleMinY;
+          visibleMaxY = _lastVisibleMaxY;
+        } else {
+          // Zoom theo tâm click
+          double visibleRangeX = fullRangeX * _zoomFactorX;
+          double centerValueX = _zoomCenterX * fullRangeX;
+          visibleMinX = centerValueX - visibleRangeX / 2;
+          visibleMaxX = centerValueX + visibleRangeX / 2;
+
+          double visibleRangeY = fullRangeY * _zoomFactorY;
+          double centerValueY = -fullRangeY + _zoomCenterY * (2 * fullRangeY);
+          visibleMinY = centerValueY - visibleRangeY / 2;
+          visibleMaxY = centerValueY + visibleRangeY / 2;
+
+          // Clamp trong giới hạn
+          visibleMinX = visibleMinX.clamp(0, fullRangeX - visibleRangeX);
+          visibleMaxX = visibleMinX + visibleRangeX;
+
+          visibleMinY = visibleMinY.clamp(-fullRangeY, fullRangeY - visibleRangeY);
+          visibleMaxY = visibleMinY + visibleRangeY;
+
+          // Lưu lại để pan dùng
+          _lastVisibleMinX = visibleMinX;
+          _lastVisibleMaxX = visibleMaxX;
+          _lastVisibleMinY = visibleMinY;
+          _lastVisibleMaxY = visibleMaxY;
+        }
+        if (!_isManualZoomY) {
+          // Auto expand Y nếu dữ liệu vượt ra ngoài
+          if (maxValueAbs > visibleMaxY) {
+            final extra = maxValueAbs * 0.2;
+            visibleMaxY = maxValueAbs + extra;
+            visibleMinY = -visibleMaxY;
+          }
+
+          if (-maxValueAbs < visibleMinY) {
+            final extra = maxValueAbs * 0.2;
+            visibleMinY = -maxValueAbs - extra;
+            visibleMaxY = maxValueAbs + extra;
+          }
+        }
         int kieuphantich = 7;
         if (snapshot.connectionState == ConnectionState.active &&
             snapshot.hasData &&
@@ -495,7 +550,7 @@ class _LineChartState extends State<LineChart> {
                     (CustomPanGestureRecognizer instance) {
                       instance.onUpdate = (details) {
                         if (kieuphantich == 7) {
-                          _handleChartDrag(details.delta);
+                          _handleChartDrag(details, constraints);
                         }
                       };
                     },
@@ -504,9 +559,9 @@ class _LineChartState extends State<LineChart> {
                 child: SfCartesianChart(
                   key: _chartKey,
                   zoomPanBehavior: ZoomPanBehavior(
-                    enablePanning: true,
-                    enablePinching: true,
-                    enableMouseWheelZooming: true,
+                    enablePanning: false,
+                    enablePinching: false,
+                    enableMouseWheelZooming: false,
                     enableDoubleTapZooming: false,
                     enableSelectionZooming: false,
                     zoomMode: ZoomMode.xy,
@@ -554,7 +609,7 @@ class _LineChartState extends State<LineChart> {
                   },
                   onChartTouchInteractionUp: (ChartTouchInteractionArgs args) {
                     // print('👆 Tap on chart at: ${args.position}');
-                    if(kieuphantich==7) return;
+                    if (kieuphantich == 7) return;
                     if (kieuphantich == 0) {
                       _handleChartTapOnePlotBand(args.position);
                     } else {
@@ -571,7 +626,13 @@ class _LineChartState extends State<LineChart> {
       },
     );
   }
-
+  void _resetZoomY() {
+    setState(() {
+      _zoomFactorY = 1.0;
+      _zoomCenterY = 0.5;
+      _isManualZoomY = false; // 👈 bật lại auto-scale
+    });
+  }
   void _handleChartTapOnePlotBand(Offset localPosition) {
     _bestfitSeriesList.clear();
     final chartBox = _chartKey.currentContext!.findRenderObject() as RenderBox;
@@ -784,7 +845,6 @@ class _LineChartState extends State<LineChart> {
       final indexY = dataPoints.indexWhere((p) => p.time == bandX);
       final bandY = (indexY != -1) ? dataPoints[indexY].value : null;
 
-
       if (bandY != null) {
         deviceCoordinates[seriesId] = {
           'coordinates': [bandX, bandY]
@@ -926,12 +986,10 @@ class _LineChartState extends State<LineChart> {
               valuesInRange.reduce((a, b) => a + b) / valuesInRange.length;
 
           deviceCoordinates[seriesId] = {
-            'coordinates': [minVal,maxVal,avgVal],
-
+            'coordinates': [minVal, maxVal, avgVal],
           };
         }
-      }else if(kieuphantich == 4){
-     
+      } else if (kieuphantich == 4) {
         final pointsInRange = dataPoints
             .where((p) => p.time >= startX && p.time <= endX)
             .toList();
@@ -1158,7 +1216,7 @@ class CustomPanGestureRecognizer extends OneSequenceGestureRecognizer {
     if (event is PointerMoveEvent && onUpdate != null) {
       onUpdate!(DragUpdateDetails(
         globalPosition: event.position,
-        localPosition: event.localPosition,
+        localPosition: event.localPosition, // cần cái này để tính offset tổng
         delta: event.delta,
       ));
     }

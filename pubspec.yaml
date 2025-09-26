@@ -101,6 +101,7 @@ flutter:
     - assets/bocuc/bocuc2.png
     - assets/bocuc/bocuc3.png
     - assets/bocuc/bocuc4.png
+    - assets/icons/bdkdakenh.jpg
 flutter_launcher_icons:
   android: true
   ios: true

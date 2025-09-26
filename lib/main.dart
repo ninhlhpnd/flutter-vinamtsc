@@ -16,6 +16,7 @@ import 'package:testproject/widget/dialog/config_diaglog.dart';
 import 'package:testproject/widget/dialog/history_diaglog.dart';
 import 'package:testproject/widget/dialog/thumuc_dialog.dart';
 import 'package:testproject/widget/kieuhienthi/cacbaistem/nhakinhthongminh.dart';
+import 'package:testproject/widget/kieuhienthi/cacbaistem/stemlosaynongsan.dart';
 import 'package:testproject/widget/manhinhchinh/bocuc1manhinh.dart';
 import 'package:testproject/widget/manhinhchinh/bocuc2manhinhdoc.dart';
 import 'package:testproject/widget/manhinhchinh/bocuc2manhinhngang.dart';
@@ -91,6 +92,14 @@ class MyWidget extends State<MainWidget> {
   late int _selectedBocuc = 0;
   late StreamController<DulieuCB> _streamController;
   final box = GetStorage();
+  List<String> selectedPorts = [];
+  final Map<String, int> portMap = {
+    "A1": 1,
+    "A2": 2,
+    "S1": 3,
+    "S2": 4,
+    "S3": 5,
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -150,6 +159,7 @@ class MyWidget extends State<MainWidget> {
       },
     );
   }
+
   void thumucButton() async {
     final result = await showDialog<int>(
       context: context,
@@ -172,6 +182,7 @@ class MyWidget extends State<MainWidget> {
       print("Người dùng chọn bài số: $_selectedBocuc");
     }
   }
+
   void configButton() {
     showDialog(
       context: context,
@@ -323,7 +334,7 @@ class MyWidget extends State<MainWidget> {
     int time = globals.tansolaymau >= 200
         ? globals.tansolaymau
         : 200; // thời gian lấy mẫu
-    if(_selectedBocuc == 6) time = 200;
+    if (_selectedBocuc == 6) time = 200;
     _timer = Timer.periodic(Duration(milliseconds: time), (_) {
       _lock.synchronized(() {
         _bufferedValues.forEach((key, values) {
@@ -367,7 +378,8 @@ class MyWidget extends State<MainWidget> {
       saveHistoryToStorage();
       stopBatchStream();
     }
-    int totalDevices = globals.SodoCambienList.map((e) => e.bluetoothDevice).toSet().length;
+    int totalDevices =
+        globals.SodoCambienList.map((e) => e.bluetoothDevice).toSet().length;
     int finishedDevices = 0;
     for (SodoCambien sodocambien in globals.SodoCambienList) {
       BluetoothDevice device = sodocambien.bluetoothDevice;
@@ -378,14 +390,21 @@ class MyWidget extends State<MainWidget> {
       List<BluetoothService> services = await device.discoverServices();
 
       for (BluetoothService service in services) {
+        // print('serviceUUID: ${service.uuid.toString()}');
         if (globals.serviceUuid.contains(service.uuid.toString())) {
           for (BluetoothCharacteristic characteristic
               in service.characteristics) {
+            // print('charUUID: ${characteristic.uuid.toString()}');
             if (globals.characteristicUuid
                 .contains(characteristic.uuid.toString())) {
-              try {
+              if (isStart) {
                 await characteristic.setNotifyValue(true);
+              } else {
+                await characteristic.setNotifyValue(false);
+              }
+              try {
                 await characteristic.write(data);
+                // print(data);
               } catch (e) {
                 print('Error writing to ${device.name}: $e');
                 continue;
@@ -395,88 +414,92 @@ class MyWidget extends State<MainWidget> {
                 if (!_subscriptions.containsKey(device)) {
                   final subscription =
                       characteristic.onValueReceived.listen((data) async {
-                    // print("Gói data nhận được (${data.length} byte): ${data.map((e) => e.toRadixString(16).padLeft(2, '0')).join(' ')}");
-
-                    if (data[0] == 0x02 && data[data.length - 1] == 0x03) {
-                      int vitri = device.name.indexOf('-');
-                      String tencambien = "";
-                      if (vitri > 0) {
-                        tencambien = device.name.substring(0, vitri);
-                      }
-                      List<double> listGiatriCambien = [];
-                      if (tencambien == "V&A") {
-                        xuLyDulieuDongap(device, data);
-                      }else if(tencambien == "SoundF"){
-                        xuLyDulieuAmthanh(device, data);
-                      }
-                      else {
-                        String name= "";
-                        for(Cambien cambien in globals.cambiens){
-                          if(cambien.id == tencambien){
-                            name = cambien.name;
-                            break;
-                          }
+                    // print(
+                        // "Gói data nhận được (${data.length} byte): ${data.map((e) => e.toRadixString(16).padLeft(2, '0')).join(' ')}");
+                    if (_selectedBocuc >= 10) {
+                      xuLyDuLieuStem(device, data);
+                    } else {
+                      if (data[0] == 0x02 && data[data.length - 1] == 0x03) {
+                        int vitri = device.name.indexOf('-');
+                        String tencambien = "";
+                        if (vitri > 0) {
+                          tencambien = device.name.substring(0, vitri);
                         }
-                        String key = '${device.name},$name';
-
-                        for (int i = 0; i < (data.length - 2) / 4; i++) {
-                          ByteData byteData = ByteData.sublistView(
-                              Uint8List.fromList(data), i * 4 + 1, i * 4 + 5);
-                          double value = byteData.getFloat32(0, Endian.little);
-                          // print("value: $value from key: $key");
-                          listGiatriCambien.add(value);
-                          _lock.synchronized(() {
-                            _bufferedValues.putIfAbsent(key, () => []);
-                            _bufferedValues[key]!.addAll(
-                                listGiatriCambien); // or add(value) for single value                        }
-                          });
-                        }
-                      }
-
-                      if (listGiatriCambien != null) {
-                        if ((globals.selectedKetThuc == 3 &&
-                                globals.soLuongCount < globals.soLuongMau) ||
-                            globals.selectedKetThuc == 1 ||
-                            (globals.selectedKetThuc == 2 &&
-                                (globals.soLuongCount *
-                                        globals.tansolaymau /
-                                        1000) <
-                                    globals.selectedThoigianMs / 1000)) {
-                          // _streamController.add(DulieuCB(
-                          //   id: device.name,
-                          //   tenCambien: sodocambien.tenCambien,
-                          //   giaTri: listGiatriCambien,
-                          //   datLai: first,
-                          //   xoaCambien: false,
-                          // ));
-                          globals.soLuongCount += listGiatriCambien.length;
-
-                          // Lưu dữ liệu vào history
-                          if (!history['thietbi'].containsKey(device.name)) {
-                            history['thietbi'][device.name] = {
-                              'donVi': sodocambien.donvi![0],
-                              'data': listGiatriCambien,
-                            };
-                          } else {
-                            history['thietbi'][device.name]['data']
-                                .addAll(listGiatriCambien);
-                          }
+                        List<double> listGiatriCambien = [];
+                        if (tencambien == "V&A") {
+                          xuLyDulieuDongap(device, data);
+                        } else if (tencambien == "SoundF") {
+                          xuLyDulieuAmthanh(device, data);
                         } else {
-                          final sub = _subscriptions[device];
-                          if (sub != null) {
-                            await sub.cancel();
-                            _subscriptions.remove(device);
+                          String name = "";
+                          for (Cambien cambien in globals.cambiens) {
+                            if (cambien.id == tencambien) {
+                              name = cambien.name;
+                              break;
+                            }
                           }
-                          globals.isStartPress = false;
-                          globals.soLuongCount = 0;
-                          List<int> stopData = [0x02, 0x79, 0x00, 0x00, 0x00];
-                          await characteristic.write(stopData);
-                          await characteristic.setNotifyValue(false);
-                          finishedDevices++;
-                          if (finishedDevices == totalDevices) {
-                            saveHistoryToStorage();
+                          String key = '${device.name},$name';
+
+                          for (int i = 0; i < (data.length - 2) / 4; i++) {
+                            ByteData byteData = ByteData.sublistView(
+                                Uint8List.fromList(data), i * 4 + 1, i * 4 + 5);
+                            double value =
+                                byteData.getFloat32(0, Endian.little);
+                            // print("value: $value from key: $key");
+                            listGiatriCambien.add(value);
+                            _lock.synchronized(() {
+                              _bufferedValues.putIfAbsent(key, () => []);
+                              _bufferedValues[key]!.addAll(
+                                  listGiatriCambien); // or add(value) for single value                        }
+                            });
                           }
-                          setState(() {});
+                        }
+
+                        if (listGiatriCambien != null) {
+                          if ((globals.selectedKetThuc == 3 &&
+                                  globals.soLuongCount < globals.soLuongMau) ||
+                              globals.selectedKetThuc == 1 ||
+                              (globals.selectedKetThuc == 2 &&
+                                  (globals.soLuongCount *
+                                          globals.tansolaymau /
+                                          1000) <
+                                      globals.selectedThoigianMs / 1000)) {
+                            // _streamController.add(DulieuCB(
+                            //   id: device.name,
+                            //   tenCambien: sodocambien.tenCambien,
+                            //   giaTri: listGiatriCambien,
+                            //   datLai: first,
+                            //   xoaCambien: false,
+                            // ));
+                            globals.soLuongCount += listGiatriCambien.length;
+
+                            // Lưu dữ liệu vào history
+                            if (!history['thietbi'].containsKey(device.name)) {
+                              history['thietbi'][device.name] = {
+                                'donVi': sodocambien.donvi![0],
+                                'data': listGiatriCambien,
+                              };
+                            } else {
+                              history['thietbi'][device.name]['data']
+                                  .addAll(listGiatriCambien);
+                            }
+                          } else {
+                            final sub = _subscriptions[device];
+                            if (sub != null) {
+                              await sub.cancel();
+                              _subscriptions.remove(device);
+                            }
+                            globals.isStartPress = false;
+                            globals.soLuongCount = 0;
+                            List<int> stopData = [0x02, 0x79, 0x00, 0x00, 0x03];
+                            await characteristic.write(stopData);
+                            await characteristic.setNotifyValue(false);
+                            finishedDevices++;
+                            if (finishedDevices == totalDevices) {
+                              saveHistoryToStorage();
+                            }
+                            setState(() {});
+                          }
                         }
                       }
                     }
@@ -491,8 +514,8 @@ class MyWidget extends State<MainWidget> {
                   _subscriptions.remove(device);
                 }
                 globals.soLuongCount = 0;
-                await characteristic.write(data);
-                await characteristic.setNotifyValue(false);
+                // await characteristic.write(data);
+                // await characteristic.setNotifyValue(false);
                 setState(() {});
               }
             }
@@ -541,6 +564,7 @@ class MyWidget extends State<MainWidget> {
       _bufferedValues[keyDong]!.addAll(mangDong);
     });
   }
+
   final Map<String, PackGroup> _packGroups = {};
 
   void xuLyDulieuAmthanh(BluetoothDevice device, List<int> data) {
@@ -564,7 +588,8 @@ class MyWidget extends State<MainWidget> {
         int index = i + 2;
         if (index + 3 >= data.length) break;
 
-        Uint8List floatBytes = Uint8List.fromList(data.sublist(index, index + 4));
+        Uint8List floatBytes =
+            Uint8List.fromList(data.sublist(index, index + 4));
         ByteData byteData = ByteData.sublistView(floatBytes);
         double amthanh = byteData.getFloat32(0, Endian.little);
 
@@ -618,6 +643,51 @@ class MyWidget extends State<MainWidget> {
     }
   }
 
+  void xuLyDuLieuStem(BluetoothDevice device, List<int> frame) {
+    final values = parseDueFrame(frame);
+    if (values.length != selectedPorts.length) {
+      print("Frame error: port count mismatch");
+      return;
+    }
+
+    for (int i = 0; i < selectedPorts.length; i++) {
+      double sensorValue = values[i]  * 1.0;
+      String sensorId = selectedPorts[i];
+
+      final key = "${device.name},$sensorId";
+      // print(key);
+      _lock.synchronized(() {
+        _bufferedValues.putIfAbsent(key, () => []);
+        _bufferedValues[key]!.add(sensorValue);
+      });
+    }
+  }
+
+  List<int> parseDueFrame(List<int> frame) {
+    if (frame.length < 4) return [];
+
+    if (frame.first != 0x02 || frame.last != 0x03) {
+      print("Frame error: wrong markers");
+      return [];
+    }
+
+    int len = frame[1];
+    if (len != frame.length - 3) {
+      print("Frame error: len mismatch");
+      return [];
+    }
+
+    List<int> values = [];
+    for (int i = 2; i < frame.length - 1; i += 2) {
+      int hi = frame[i];
+      int lo = frame[i + 1];
+      int value = (hi << 8) | lo;
+      values.add(value);
+    }
+
+    return values; // trả về list giá trị theo đúng thứ tự port
+  }
+
   void saveHistoryToStorage() async {
     history['tansolaymau'] = globals.tansolaymau;
     history['time'] = timeHistory;
@@ -669,11 +739,21 @@ class MyWidget extends State<MainWidget> {
       case 5:
         return const ManhinhDoctheodiem();
       case 6:
-        return  Manhinhdongxoaychieu( streamReadData: _streamController.stream);
+        return Manhinhdongxoaychieu(streamReadData: _streamController.stream);
       case 7:
         return const ManhinhSongam();
       case 10:
-        return StemNhaKinh(stream: _streamController.stream,);
+        return StemNhaKinh(
+          stream: _streamController.stream,
+        );
+      case 11:
+        return StemLoSayNongSan(
+          stream: _streamController.stream,
+          onPortsChanged: (ports) {
+            selectedPorts = ports;
+            print("Cổng đã chọn: $selectedPorts");
+          },
+        );
       default:
         return Container(color: Colors.white);
     }
@@ -963,7 +1043,7 @@ class _StartMainWidgetState extends State<_StartMainWidget> {
     super.initState();
     globals.requestOff.addListener(() async {
       if (globals.requestOff.value == true) {
-        List<int> data = [0x02, 0x79, 0x00, 0x00, 0x00];
+        List<int> data = [0x02, 0x79, 0x00, 0x00, 0x03];
         if (globals.isStartPress) {
           widget.parent.writeToDevices(data, false);
           setState(() {
@@ -1002,13 +1082,17 @@ class _StartMainWidgetState extends State<_StartMainWidget> {
 
     if (globals.isStartPress) {
       List<int> data = [0x01];
-      if(widget.parent._selectedBocuc == 6) {
+      if (widget.parent._selectedBocuc == 6) {
         data[0] = 0x03;
         ByteData byteData = ByteData(4);
-        byteData.setInt32(0, globals.tansolaymau*1000);
+        byteData.setInt32(0, globals.tansolaymau * 1000);
         List<int> byteArray = byteData.buffer.asUint8List();
         data.addAll(byteArray);
-      }else{
+      } else if (widget.parent._selectedBocuc == 11) {
+        data[0] = 0x02; // start
+        data.addAll(
+            buildFrame(widget.parent.selectedPorts, globals.tansolaymau));
+      } else {
         ByteData byteData = ByteData(4);
         byteData.setInt32(0, globals.tansolaymau);
         List<int> byteArray = byteData.buffer.asUint8List();
@@ -1017,11 +1101,39 @@ class _StartMainWidgetState extends State<_StartMainWidget> {
       widget.parent.writeToDevices(data, true);
     } else {
       // Gửi lệnh dừng
-      List<int> data = [0x02, 0x79, 0x00, 0x00, 0x00];
+      List<int> data = [0x02, 0x79, 0x00, 0x00, 0xFF];
       widget.parent.writeToDevices(data, false);
     }
   }
+
+  List<int> buildFrame(List<String> selectedPorts, int tanSo) {
+    List<int> data = [];
+
+    // map tên cổng sang số
+
+    // phần payload (chưa có len, start, end)
+    List<int> payload = [];
+
+    payload.add(0x00); // command
+
+    for (var p in selectedPorts) {
+      if (widget.parent.portMap.containsKey(p)) {
+        payload.add(widget.parent.portMap[p]!);
+      }
+    }
+    // tần số -> 2 byte big-endian
+    payload.add((tanSo >> 8) & 0xFF); // high byte
+    payload.add(tanSo & 0xFF); // low byte
+    // len = độ dài payload
+    data.add(payload.length);
+    // add payload
+    data.addAll(payload);
+    // end
+    data.add(0xFF);
+    return data;
+  }
 }
+
 class PackGroup {
   int? startIndex; // Khởi tạo khi gặp pack đầu tiên
   Map<int, List<double>> pendingPacks = {};

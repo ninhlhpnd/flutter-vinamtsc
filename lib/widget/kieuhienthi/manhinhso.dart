@@ -185,7 +185,6 @@ class _GiatriCambienState extends State<GiatriCambien> {
 
   @override
   void dispose() {
-    super.dispose();
     _subscription.cancel();
     _subscriptionCambien.cancel();
     super.dispose();

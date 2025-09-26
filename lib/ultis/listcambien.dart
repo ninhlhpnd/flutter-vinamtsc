@@ -186,6 +186,8 @@ List<Cambien> cambiens = [
     ],
   )),
   (Cambien(id: 'V&A', name: "Cảm biến dòng áp", icon: 'assets/icons/dongap.jpg')),
+  (Cambien(id: 'Mlab', name: "Bộ điều khiển đa kênh", icon: 'assets/icons/bdkdakenh.jpg')),
+
 ];
 final Map<String, List<int>> cambienMapping = {
   "V&A": [10, 11],
@@ -208,9 +210,12 @@ class MyColors {
 
 List<SodoCambien> SodoCambienList = [];
 List<SodoCambien> SodoCambienListHistory = [];
-List serviceUuid = ['4a5c0000-0000-0000-0000-5c1e741f1c00', '00004320-0000-1000-8000-00805f9b34fb'];
-List characteristicUuid = ['4a5c0000-0003-0000-0000-5c1e741f1c00', '00004321-0000-1000-8000-00805f9b34fb'];
+List serviceUuid = ['4a5c0000-0000-0000-0000-5c1e741f1c00', '00004321-0000-1000-8000-00805f9b34fb','4321'];
+List characteristicUuid = ['4a5c0000-0003-0000-0000-5c1e741f1c00', '00004320-0000-1000-8000-00805f9b34fb','4320'];
 int tansolaymau = 1000;
+const List<String> dPins = ['D3', 'D4', 'D5', 'D6'];
+const List<String> sensors = ['A1', 'A2', 'S1', 'S2', 'S3'];
+
 List<String> scanFilter = [
   'Temp',
   'Humid',
@@ -227,7 +232,8 @@ List<String> scanFilter = [
   'SoundF',
   'Distance',
   'Conductivity',
-  'V&A'
+  'V&A',
+  'Mlab'
 ];
 int selectedBatdau = 1;
 int selectedKetThuc = 1;

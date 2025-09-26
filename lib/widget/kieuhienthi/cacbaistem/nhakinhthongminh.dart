@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:sleek_circular_slider/sleek_circular_slider.dart';
 
 import '../../../Model/dulieucambien.dart';
+import '../../../ultis/listcambien.dart' as globals;
 import '../bocucbase.dart';
+import 'bdk_helper.dart' as sendData;
 
 class StemNhaKinh extends StatefulWidget {
   const StemNhaKinh({super.key, required this.stream});
@@ -13,9 +17,41 @@ class StemNhaKinh extends StatefulWidget {
 }
 
 class _StemNhaKinhState extends State<StemNhaKinh> {
-  double r = 128;
-  double g = 128;
-  double b = 128;
+  double red = 128, green = 128, blue = 128;
+
+  String? redPort = "D3";
+  String? greenPort = "D4";
+  String? bluePort = "D5";
+  Timer? _timer;
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      // ở đây bạn gửi dữ liệu đi
+      int rPort = sendData.pinMap[redPort] ?? 0;   // ✅ dùng pinMap từ bdk_helper
+      int gPort = sendData.pinMap[greenPort] ?? 0;
+      int bPort = sendData.pinMap[bluePort] ?? 0;
+      int redVal = red.toInt();
+      int greenVal = green.toInt();
+      int blueVal = blue.toInt();
+      int lenh = 3;
+      int len = 7;
+      List<int> frame = [0x02, len, lenh, rPort,redVal, gPort, greenVal, bPort, blueVal, 0xFF];
+      sendData.writeDataToBDK(frame);
+
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _startTimer();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -52,15 +88,13 @@ class _StemNhaKinhState extends State<StemNhaKinh> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceEvenly,
                       children: [
-                        _buildDial("R", Colors.red, r, (val) {
-                          setState(() => r = val);
-                        }),
-                        _buildDial("G", Colors.green, g, (val) {
-                          setState(() => g = val);
-                        }),
-                        _buildDial("B", Colors.blue, b, (val) {
-                          setState(() => b = val);
-                        }),
+                        _buildDial("R", Colors.red, red, (v) => setState(() => red = v),
+                            redPort, (v) => setState(() => redPort = v)),
+                        _buildDial("G", Colors.green, green,
+                                (v) => setState(() => green = v), greenPort,
+                                (v) => setState(() => greenPort = v)),
+                        _buildDial("B", Colors.blue, blue, (v) => setState(() => blue = v),
+                            bluePort, (v) => setState(() => bluePort = v)),
                       ],
                     ),
                   ),
@@ -69,7 +103,7 @@ class _StemNhaKinhState extends State<StemNhaKinh> {
                     width: 100,
                     margin: const EdgeInsets.only(top: 10),
                     decoration: BoxDecoration(
-                      color: Color.fromARGB(255, r.toInt(), g.toInt(), b.toInt()),
+                      color: Color.fromARGB(255, red.toInt(), green.toInt(), blue.toInt()),
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(color: Colors.black26),
                     ),
@@ -83,10 +117,10 @@ class _StemNhaKinhState extends State<StemNhaKinh> {
     );
   }
 
-  Widget _buildDial(
-      String label, Color color, double value, ValueChanged<double> onChange) {
+  Widget _buildDial(String label, Color color, double value,
+      ValueChanged<double> onChange, String? selectedPort,
+      ValueChanged<String?> onPortChange) {
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Expanded(
           child: SleekCircularSlider(
@@ -99,20 +133,23 @@ class _StemNhaKinhState extends State<StemNhaKinh> {
                 trackColor: color.withOpacity(0.2),
                 dotColor: color,
               ),
-              size: 150,
+              size: 100,
               angleRange: 270,
               startAngle: 135,
               infoProperties: InfoProperties(
-                modifier: (double val) {
-                  final rounded = val.toInt();
-                  return '$rounded'; // chỉ số thôi, không có %
-                },
+                modifier: (val) => val.toInt().toString(),
               ),
             ),
             onChange: onChange,
           ),
         ),
-
+        DropdownButton<String>(
+          value: selectedPort,
+          items: globals.dPins.map((p) {
+            return DropdownMenuItem(value: p, child: Text(p));
+          }).toList(),
+          onChanged: onPortChange,
+        ),
       ],
     );
   }

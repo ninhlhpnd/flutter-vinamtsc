@@ -13,13 +13,9 @@ class _ThumucDialogState extends State<ThumucDialog> {
 
   List<String> allItems = [
     "Thí nghiệm 1: Nhà kính thông minh",
-    "Thí nghiệm 2: Điện trở",
-    "Thí nghiệm 3: Sóng âm",
-    "Thí nghiệm 4: Phản ứng hóa học",
-    "Thí nghiệm 5: Tia sáng",
-    "Thí nghiệm 6: Nhiệt học",
-    "Thí nghiệm 7: Điện từ trường",
-    "Thí nghiệm 8: Quang học",
+    "Thí nghiệm 2: Lò sấy nông sản",
+    "Thí nghiệm 3: Lên men sữa chua",
+
   ];
   List<String> filteredItems = [];
   int? selectedIndex; // lưu dòng đang highlight
