@@ -215,6 +215,11 @@ List characteristicUuid = ['4a5c0000-0003-0000-0000-5c1e741f1c00', '00004320-000
 int tansolaymau = 1000;
 const List<String> dPins = ['D3', 'D4', 'D5', 'D6'];
 const List<String> sensors = ['A1', 'A2', 'S1', 'S2', 'S3'];
+List<String> lession=[
+  'Nhà kính thông minh',
+  'Lò sấy nông sản',
+  'Lên men sữa chua'
+];
 
 List<String> scanFilter = [
   'Temp',

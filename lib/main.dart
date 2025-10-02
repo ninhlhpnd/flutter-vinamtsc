@@ -15,6 +15,7 @@ import 'package:testproject/ultis/listcambien.dart' as globals;
 import 'package:testproject/widget/dialog/config_diaglog.dart';
 import 'package:testproject/widget/dialog/history_diaglog.dart';
 import 'package:testproject/widget/dialog/thumuc_dialog.dart';
+import 'package:testproject/widget/kieuhienthi/cacbaistem/lenmensuachua.dart';
 import 'package:testproject/widget/kieuhienthi/cacbaistem/nhakinhthongminh.dart';
 import 'package:testproject/widget/kieuhienthi/cacbaistem/stemlosaynongsan.dart';
 import 'package:testproject/widget/manhinhchinh/bocuc1manhinh.dart';
@@ -745,14 +746,21 @@ class MyWidget extends State<MainWidget> {
       case 10:
         return StemNhaKinh(
           stream: _streamController.stream,
+          tenbaihoc: globals.lession[_selectedBocuc - 10],
         );
       case 11:
         return StemLoSayNongSan(
           stream: _streamController.stream,
+          tenbaihoc: globals.lession[_selectedBocuc - 10],
           onPortsChanged: (ports) {
             selectedPorts = ports;
             print("Cổng đã chọn: $selectedPorts");
           },
+        );
+      case 12:
+        return StemSuaChua(
+          stream: _streamController.stream,
+          tenbaihoc: globals.lession[_selectedBocuc - 10],
         );
       default:
         return Container(color: Colors.white);

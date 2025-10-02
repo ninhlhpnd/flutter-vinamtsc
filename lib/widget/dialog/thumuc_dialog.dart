@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../ultis/listcambien.dart' as globals;
+
 class ThumucDialog extends StatefulWidget {
   const ThumucDialog({super.key});
 
@@ -11,18 +13,16 @@ class _ThumucDialogState extends State<ThumucDialog> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController(); // thêm controller
 
-  List<String> allItems = [
-    "Thí nghiệm 1: Nhà kính thông minh",
-    "Thí nghiệm 2: Lò sấy nông sản",
-    "Thí nghiệm 3: Lên men sữa chua",
-
-  ];
+  List<String> allItems = [];
   List<String> filteredItems = [];
   int? selectedIndex; // lưu dòng đang highlight
 
   @override
   void initState() {
     super.initState();
+    for (int i=0;i<globals.lession.length;i++){
+         allItems.add("Thí nghiệm ${i+1}: ${globals.lession[i]}");
+    }
     filteredItems = List.from(allItems);
 
     _searchController.addListener(() {

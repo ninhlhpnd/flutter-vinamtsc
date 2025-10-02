@@ -10,11 +10,12 @@ import 'cong_widget.dart';
 class StemLoSayNongSan extends StatefulWidget {
   final Stream<DulieuCB> stream;
   final void Function(List<String>) onPortsChanged;
-
+  final String tenbaihoc;
   const StemLoSayNongSan({
     super.key,
     required this.stream,
     required this.onPortsChanged,
+    required this.tenbaihoc,
   });
 
   @override
@@ -60,8 +61,8 @@ class _StemLoSayNongSanState extends State<StemLoSayNongSan> {
           height: 20,
           color: Colors.blue,
           alignment: Alignment.center,
-          child: const Text(
-            "Lò Sấy Nông Sản",
+          child:  Text(
+            widget.tenbaihoc,
             style: TextStyle(
               color: Colors.white,
               fontSize: 15,

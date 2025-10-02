@@ -9,9 +9,9 @@ import '../bocucbase.dart';
 import 'bdk_helper.dart' as sendData;
 
 class StemNhaKinh extends StatefulWidget {
-  const StemNhaKinh({super.key, required this.stream});
+  const StemNhaKinh({super.key, required this.stream, required this.tenbaihoc});
   final Stream<DulieuCB> stream;
-
+  final String tenbaihoc;
   @override
   State<StemNhaKinh> createState() => _StemNhaKinhState();
 }
@@ -59,8 +59,8 @@ class _StemNhaKinhState extends State<StemNhaKinh> {
       appBar: AppBar(
         backgroundColor: Colors.blue,   // màu nền cho tiêu đề
         toolbarHeight: 20,              // thấp hơn mặc định
-        title: const Text(
-          "Nhà Kính thông minh",
+        title:  Text(
+          widget.tenbaihoc,
           style: TextStyle(
             fontSize: 15,               // nhỏ hơn
             fontWeight: FontWeight.w600,
