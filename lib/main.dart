@@ -158,7 +158,13 @@ class MyWidget extends State<MainWidget> {
           ),
         );
       },
-    );
+    ).then((value) {
+      // Lúc dialog đóng thì sẽ chạy vào đây
+      debugPrint(">>> Dialog closed, SodoCambienList length = ${globals.SodoCambienList.length}");
+      for (var s in globals.SodoCambienList) {
+        debugPrint(">>> STILL CONNECTED: ${s.bluetoothDevice.name} - ${s.bluetoothDevice.name}");
+      }
+    });
   }
 
   void thumucButton() async {

@@ -57,6 +57,7 @@ dependencies:
   window_manager: ^0.3.7
   fftea: ^1.5.0+1
   sleek_circular_slider: ^2.0.1
+  universal_ble: ^0.21.1
 
 
 dev_dependencies:
